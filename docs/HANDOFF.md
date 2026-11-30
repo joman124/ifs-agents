@@ -102,7 +102,7 @@ api/                 serverless functions (Vercel): signup, login, sync,
                      _activity.js marks the day on every pull - see
                      *Returning users* below)
   root package.json  holds the `web-push` dependency for the functions only
-test/                node test/run.js — 1382 assertions, no dependencies
+test/                node test/run.js — 1393 assertions, no dependencies
 docs/                ifs-primer.md, safety.md, HANDOFF.md (this file)
   source/            the practitioner notes the whole system derives from
 schema/part-schema.md  canonical profile format — the contract
@@ -137,7 +137,7 @@ All are IIFEs hanging off `window.IFS`. No framework, no bundler, ES5-style
 | `sync.js` | 133 | Whole-blob push/pull via `api/sync.js`; nothing pushes before a pull reconciles; a pending push is pinned to the account that queued it. Pictures ride `api/sync-images.js` separately, and only when the set of pictures changes |
 | `push.js` | 222 | Web Push subscribe/unsubscribe, daily check-in reminder scheduling; requires sign-in |
 | `ui.js` | 3360 | The shell and every view, sheet, panel and flow except the two below. Still the big one; shares its helpers with them via `IFS.ui._share`. |
-| `ui-table.js` | 776 | The Table tab: the room (and its photo), seating, meetings, the round of the table and the readings-history sheet |
+| `ui-table.js` | 843 | The Table tab: the room (and its photo), seating, meetings, the round of the table and the readings-history sheet. The room's history (*What happened here*) is one collapsed line per meeting (day, topic, faces) that opens in place, grouped by month with only the newest month open (`meeting.timeline`: the last six months each, older ones into their year), a dot per meeting filled where a round was taken, and - from four meetings - a row of faces that filters to one part's meetings (`meeting.attendance`). What is open and the filter are view state, kept while the app is open, never saved |
 | `ui-meeting.js` | 472 | *Bring in a meeting*: the paste-or-pick sheet, the check-it-over panel (date, topic, a select per speaker, a tick box per reading, the free AI's one-time offer), the writing-in one part at a time (`integrate.transcript` with the meeting framing, `templates.MEETING_ASK`: a part's own words are only the lines it spoke), the summary, the already-brought-in panel, and the copy-prompt (`templates.meetingPortable`) when there is no AI. Reached from the Table tab (built or not), both **+** menus, Add a part (which notices a pasted meeting), the copy-prompt meeting panel, and a meeting card whose write-in is unfinished; `ui.js integratePending` finishes those on open too |
 | `ui-portrait.js` | 299 | Choosing and framing a picture: the sheet, the drag/pinch/zoom cropper, remove. One flow for a part and for the room |
 | `ui-learn.js` | 49 | The Learn library sheet and its pages |
@@ -565,7 +565,7 @@ as an off-device backup. Signed-out users still rely on browser storage
 
 ### 3. Commit the test harness — **done**
 
-`test/` now holds 1382 assertions over the pure logic, run with
+`test/` now holds 1393 assertions over the pure logic, run with
 `node test/run.js`. `.github/workflows/test.yml` runs the suite on push and
 PR to `main`, so regressions get caught before they merge. See *Running and
 verifying locally* above for what is and isn't covered. What's left here is

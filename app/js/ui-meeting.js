@@ -359,7 +359,7 @@
         return '<button class="chip chip-btn" data-open="' + esc(p.slug) + '">' + esc(p.name) + "</button>";
       }).join(" ");
     };
-    var line = function (label, html) { return html ? '<div class="prevrow"><b>' + label + "</b>" + html + "</div>" : ""; };
+    var line = function (label, html) { return html ? '<div class="sumrow"><b>' + label + "</b><div>" + html + "</div></div>" : ""; };
     var createdParts = names(res.createdSlugs);
     var changes = res.changes || [];
     var behind = changes.filter(function (c) { return !c.current; }).length;
@@ -369,7 +369,7 @@
     openPanel("Meeting saved", res.date || (t && t.date) || "",
       '<div class="profile">' +
       '<div class="readiness ok">&#10003; The meeting from ' + esc(res.date || (t && t.date) || "") + " is on the Table tab, and its transcript is in Past sessions.</div>" +
-      '<div class="card"><h3>What changed</h3><div class="prevrows">' +
+      '<div class="card"><h3>What changed</h3><div class="sumrows">' +
       line("New parts", chips(createdParts)) +
       (outcome ? line("Written into", chips(names(outcome.wrote))) : "") +
       (outcome ? line("Nothing new for", chips(names(outcome.none))) : "") +
@@ -382,8 +382,8 @@
         (outcome && outcome.failed ? '<div class="dim" style="margin-top:4px">' + esc(outcome.failed) + "</div>" : "")) : "") +
       "</div></div>" +
       (left.length && noAI
-        ? '<button class="btn btn-soft btn-big" id="mtiCopy">Copy a prompt to write it into the profiles</button>' +
-          '<p class="dim" style="margin:8px 2px">Paste it into any AI chat, then bring the profiles it writes back through <b>Add a part</b>, where they merge into what is already there.</p>'
+        ? '<p class="dim" style="margin:4px 2px 10px">To write what each part said into its profile without AI here: copy a prompt, paste it into any AI chat, and bring the profiles it writes back through <b>Add a part</b>. They merge into what is already there.</p>' +
+          '<button class="btn btn-soft btn-big" id="mtiCopy">Copy the prompt</button>'
         : left.length && aiNow()
         ? '<button class="btn btn-soft btn-big" id="mtiRetry">Try writing it in again</button>'
         : "") +
@@ -423,7 +423,7 @@
       "</div>" +
       '<div class="profile-cta">' +
       (who.length && ai ? '<button class="btn btn-primary btn-big" id="mtiAgain">Write it into ' + esc(nameList(who)) + "</button>" : "") +
-      (who.length && !ai ? '<button class="btn btn-soft btn-big" id="mtiCopy">Copy a prompt to write it into the profiles</button>' : "") +
+      (who.length && !ai ? '<button class="btn btn-soft btn-big" id="mtiCopy">Copy a prompt for any AI chat</button>' : "") +
       (m ? '<button class="btn btn-soft btn-big" id="mtiSee">See the meeting</button>' : "") +
       '<button class="btn btn-ghost btn-big" id="mtiDone">Done</button>' +
       "</div></div>");

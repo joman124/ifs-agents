@@ -57,6 +57,7 @@
   function openSheet(html) {
     sheetSeq++;
     $("#sheetBody").innerHTML = html;
+    $("#sheetBody").scrollTop = 0;       // a new sheet starts at its top, not where the last one was left
     $("#sheetBackdrop").classList.remove("hidden");
     var sh = $("#sheet");
     sh.classList.remove("hidden", "closing");
@@ -85,6 +86,7 @@
     $("#panelTitle").classList.toggle("has-face", !!faceHTML);
     $("#panelTitle").innerHTML = faceHTML ? faceHTML + '<span class="pt-text">' + text + "</span>" : text;
     $("#panelBody").innerHTML = bodyHTML;
+    $("#panelBody").scrollTop = 0;       // a new panel starts at its top, not where the last one was left
     $("#panelActions").innerHTML = actionsHTML || "";
     panelOnClose = onClose || null;
     var p = $("#panel");
@@ -1147,7 +1149,7 @@
         '<h2 class="sheet-title serif">Not quite yet</h2>' +
         (why ? '<p class="dim">' + why + "</p>" : "") +
         parts.map(function (p) {
-          return '<button class="menu-item" data-slug="' + esc(p.slug) + '"><span class="mi-icon' + P.cls(p) + '">' + P.face(p) +
+          return '<button class="menu-item" data-slug="' + esc(p.slug) + '"><span class="mi-icon mi-ava' + P.cls(p) + '">' + P.face(p) +
             '</span><span class="mi-main">' + esc(p.name) + '<span class="mi-sub">' + esc(S.unlockHint(p).text) + "</span></span>" +
             icon("chevron", 16) + "</button>";
         }).join("") +
@@ -1240,7 +1242,7 @@
     openSheet(
       '<h2 class="sheet-title serif">' + esc(title) + "</h2>" +
       parts.map(function (p) {
-        return '<button class="menu-item pk" data-slug="' + esc(p.slug) + '"><span class="mi-icon' + P.cls(p) + '">' +
+        return '<button class="menu-item pk" data-slug="' + esc(p.slug) + '"><span class="mi-icon mi-ava' + P.cls(p) + '">' +
           P.face(p) + '</span><span class="mi-main">' + esc(p.name) +
           '<span class="mi-sub">' + esc(p.type) + '</span></span><span class="pk-check">&#10003;</span></button>';
       }).join("") +
@@ -1278,7 +1280,7 @@
     openSheet(
       '<h2 class="sheet-title serif">' + esc(title) + "</h2>" +
       parts.map(function (p) {
-        return '<button class="menu-item' + (locked(p) ? " is-locked" : "") + '" data-slug="' + esc(p.slug) + '"><span class="mi-icon' + P.cls(p) + '">' +
+        return '<button class="menu-item' + (locked(p) ? " is-locked" : "") + '" data-slug="' + esc(p.slug) + '"><span class="mi-icon mi-ava' + P.cls(p) + '">' +
           P.face(p) + '</span><span class="mi-main">' + esc(p.name) +
           '<span class="mi-sub">' + (locked(p) ? "not ready to speak yet &mdash; tap to see why" : esc(p.type)) + "</span></span></button>";
       }).join("")
@@ -3342,6 +3344,33 @@
     bind("#keepJ", closeSheet);
   }
 
+  /* A transcript read the way the session was had: one turn per voice, the
+     speaker's name above it in that voice's colour, and **bold** as bold -
+     not the raw markdown in a typewriter face. Everything is escaped first;
+     the only markup added back is <b> and <i>. */
+  function inlineMD(s) {
+    return esc(s)
+      .replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>")
+      .replace(/__([^_\n]+?)__/g, "<b>$1</b>")
+      .replace(/(^|[\s(])\*([^*\n]+?)\*(?=[\s).,!?;:]|$)/g, "$1<i>$2</i>")
+      .replace(/^\s*[-*]\s+/gm, "&bull; ");
+  }
+  function transcriptHTML(text) {
+    var turns = MD.transcriptTurns(text);
+    if (!turns.length) return '<div class="prose none">nothing was said</div>';
+    return '<div class="tx">' + turns.map(function (x) {
+      if (x.heading) return '<div class="tx-h">' + esc(x.text) + "</div>";
+      // a name with nothing after it is a label in the write-up ("Opening round:")
+      if (x.who && !x.text) return '<div class="tx-label">' + esc(x.who) + "</div>";
+      var who = x.who || "";
+      var cls = who === "You" ? " you" : (who === "Guide" || /^self\b/i.test(who)) ? " self" : who ? "" : " plain";
+      var color = who && who !== "You" && who !== "Guide" ? voiceColor(who) : "";
+      return '<div class="tx-turn' + cls + '"' + (color ? ' style="--vc:' + color + '"' : "") + ">" +
+        (who ? '<div class="tx-who">' + esc(who) + "</div>" : "") +
+        '<div class="tx-text">' + inlineMD(x.text) + "</div></div>";
+    }).join("") + "</div>";
+  }
+
   /* Also reached from a meeting card on the Table tab, which is why this is
      its own function rather than living inside the list's click handler. */
   function openTranscript(t) {
@@ -3351,7 +3380,7 @@
       '<div class="transcript">' +
       (canExtract ? '<button class="btn btn-primary btn-big" id="extractT" style="margin-bottom:6px">Extract the profile from this transcript</button>' +
         '<p class="dim" style="margin:0 0 14px">Rebuilds the part profile from what was said - useful if a session closed without saving one.</p>' : "") +
-      '<pre>' + esc(t.text) + "</pre>" +
+      transcriptHTML(t.text) +
       '<button class="btn btn-danger btn-big" id="delT">Delete transcript</button></div>');
     $("#delT").addEventListener("click", function () {
       ST.deleteTranscript(t.id); closePanel(); renderSessions(); window.IFS.ui.renderTable(); toast("Deleted");

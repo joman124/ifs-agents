@@ -742,7 +742,86 @@
     };
   }
 
+  /* ---------------- the history on the Table tab ---------------- */
+
+  var SHORT_MONTHS = MONTHS.map(function (m) { return m.charAt(0).toUpperCase() + m.slice(1, 3); });
+  var LONG_MONTHS = MONTHS.map(function (m) { return m.charAt(0).toUpperCase() + m.slice(1); });
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  function ymd(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
+  }
+  /* "Nov 28" - a row's date, inside a month that already says the year. */
+  function shortDate(iso) {
+    var x = ymd(iso);
+    return x ? SHORT_MONTHS[x.m - 1] + " " + x.d : "undated";
+  }
+  /* "Friday, November 28, 2026" - a meeting's own page. */
+  function longDate(iso) {
+    var x = ymd(iso);
+    if (!x) return String(iso || "");
+    var dow = DAYS[new Date(Date.UTC(x.y, x.m - 1, x.d)).getUTCDay()];
+    return dow + ", " + LONG_MONTHS[x.m - 1] + " " + x.d + ", " + x.y;
+  }
+
+  /* The room's history, organised the way it is remembered: by month, newest
+     first, with the last `months` months each on their own and anything
+     older gathered into its year - so a table that has met every week for
+     two years is still a short list. opts.part keeps only the meetings that
+     part sat in. Each group: { key, kind: month|year|undated, label, meetings
+     (newest first), rounds (how many recorded a round), parts (slugs, most
+     often there first) }. */
+  function timeline(meetings, opts) {
+    opts = opts || {};
+    var thisYear = String(opts.today || S.todayISO()).slice(0, 4);
+    var keep = opts.months || 6;
+    var list = (meetings || []).map(function (m, i) { return { m: m, i: i }; })
+      .filter(function (x) { return x.m && (!opts.part || (x.m.parts || []).indexOf(opts.part) >= 0); })
+      .sort(function (a, b) { return String(b.m.date || "").localeCompare(String(a.m.date || "")) || b.i - a.i; })
+      .map(function (x) { return x.m; });
+    var months = [];
+    list.forEach(function (m) {
+      var k = String(m.date || "").slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(k) && months.indexOf(k) < 0) months.push(k);
+    });
+    var recent = months.slice(0, keep);
+    var groups = [], byKey = {}, counts = {};
+    list.forEach(function (m) {
+      var mk = String(m.date || "").slice(0, 7);
+      var dated = /^\d{4}-\d{2}$/.test(mk);
+      var key = !dated ? "undated" : recent.indexOf(mk) >= 0 ? mk : mk.slice(0, 4);
+      var g = byKey[key];
+      if (!g) {
+        var kind = !dated ? "undated" : key.length === 7 ? "month" : "year";
+        var label = kind === "undated" ? "Undated"
+          : kind === "year" ? (key === thisYear ? "Earlier in " + key : key)
+          : LONG_MONTHS[+key.slice(5, 7) - 1] + (key.slice(0, 4) === thisYear ? "" : " " + key.slice(0, 4));
+        g = byKey[key] = { key: key, kind: kind, label: label, meetings: [], rounds: 0, parts: [] };
+        counts[key] = {};
+        groups.push(g);
+      }
+      g.meetings.push(m);
+      if (m.readings) g.rounds++;
+      (m.parts || []).forEach(function (sl) { counts[key][sl] = (counts[key][sl] || 0) + 1; });
+    });
+    groups.forEach(function (g) {
+      var c = counts[g.key];
+      g.parts = Object.keys(c).sort(function (a, b) { return c[b] - c[a] || a.localeCompare(b); });
+    });
+    return groups;
+  }
+
+  /* Who sat in how many meetings, most first: [{ slug, count }]. */
+  function attendance(meetings) {
+    var c = {};
+    (meetings || []).forEach(function (m) { (m && m.parts || []).forEach(function (sl) { c[sl] = (c[sl] || 0) + 1; }); });
+    return Object.keys(c).sort(function (a, b) { return c[b] - c[a] || a.localeCompare(b); })
+      .map(function (sl) { return { slug: sl, count: c[sl] }; });
+  }
+
   window.IFS.meeting = {
+    timeline: timeline, attendance: attendance, shortDate: shortDate, longDate: longDate,
     parse: parse, plan: plan, mergeScan: mergeScan, scan: scan, apply: apply, already: already, pendingFor: pendingFor,
     looksLikeMeeting: looksLikeMeeting, rowOf: rowOf, cleanName: cleanName, hashText: hashText,
     _dateIn: dateIn, _topicFromFilename: topicFromFilename // for tests

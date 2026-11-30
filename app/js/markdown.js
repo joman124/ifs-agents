@@ -519,7 +519,45 @@
     return summary ? { summary: summary, parts: parts } : null;
   }
 
+  /* A saved transcript, as turns to show rather than raw text to read.
+     The app writes its own as "YOU: ..." / "GUIDE: ..." paragraphs, a
+     meeting's guide turns hold "**Name:**" voices, and a meeting brought in
+     from a file is whatever markdown it came in. Returns
+     [{ who, text }] - who is "You", "Guide", a speaker's name, a heading
+     (who: null, heading: true), or null for text before anyone speaks. */
+  function transcriptTurns(text) {
+    var src = String(text == null ? "" : text).replace(/\r\n?/g, "\n");
+    var out = [];
+    var push = function (who, body) {
+      body = String(body || "").replace(/^\s+|\s+$/g, "");
+      if (body || who) out.push({ who: who, text: body });
+    };
+    // the app's own "YOU:" / "GUIDE:" turns, then any voices inside a turn
+    var chunks = /^(?:YOU|GUIDE): /.test(src)
+      ? src.split(/\n\n(?=(?:YOU|GUIDE): )/)
+      : [src];
+    chunks.forEach(function (chunk) {
+      var role = null, m = /^(YOU|GUIDE): /.exec(chunk);
+      if (m) { role = m[1] === "YOU" ? "You" : "Guide"; chunk = chunk.slice(m[0].length); }
+      // a heading line is shown as one, not folded into a turn
+      var lines = chunk.split("\n"), buf = [];
+      var flush = function () {
+        if (!buf.length) return;
+        splitVoices(buf.join("\n")).forEach(function (s) { push(s.name || role, s.text); });
+        buf = [];
+      };
+      lines.forEach(function (ln) {
+        var h = /^#{1,6}\s+(.*)$/.exec(ln);
+        if (h) { flush(); out.push({ who: null, heading: true, text: h[1].replace(/[*_`]/g, "").trim() }); }
+        else buf.push(ln);
+      });
+      flush();
+    });
+    return out.filter(function (x) { return x.heading ? x.text : (x.text || x.who); });
+  }
+
   window.IFS.md = {
+    transcriptTurns: transcriptTurns,
     serialize: serialize, parse: parse, extractProfiles: extractProfiles, analyze: analyze, extractJournal: extractJournal,
     splitVoices: splitVoices, firstSentences: firstSentences, dropFillerLead: dropFillerLead, summarizeMeeting: summarizeMeeting
   };

@@ -227,4 +227,15 @@ module.exports = function (t) {
   t.eq(MD.extractJournal("```journal\nsummary: It wrapped\nonto two lines.\nparts: []\n```").summary, "It wrapped onto two lines.", "a wrapped summary is joined");
   t.eq(MD.extractJournal("```journal\nparts: a\n```"), null, "a note with no summary is no note");
   t.eq(MD.extractJournal("no fences here"), null, "no note, no note");
+
+  /* --- a transcript, read as turns rather than raw markdown --- */
+  var turns = MD.transcriptTurns("YOU: I'd like to talk.\n\nGUIDE: **Self:** Welcome.\n\n**The Critic:** No.\nNot yet.\n\nYOU: ok");
+  t.eq(turns.map(function (x) { return x.who + ":" + x.text; }),
+    ["You:I'd like to talk.", "Self:Welcome.", "The Critic:No.\nNot yet.", "You:ok"],
+    "an app transcript reads as turns: YOU is You, and the voices inside a guide turn are their own speakers");
+  turns = MD.transcriptTurns("# Table meeting\n\nDate: 2026-11-20\n\n**Opening round:**\n\n**The Dreamer:** Yes!\n\n## Round the table\n\n**The Dreamer:** warm.");
+  t.eq(turns.map(function (x) { return (x.heading ? "#" : "") + (x.who || "") + "|" + x.text; }),
+    ["#|Table meeting", "|Date: 2026-11-20", "Opening round|", "The Dreamer|Yes!", "#|Round the table", "The Dreamer|warm."],
+    "a meeting file reads as headings, loose lines, labels and turns, in order");
+  t.eq(MD.transcriptTurns("").length, 0, "an empty transcript has no turns");
 };

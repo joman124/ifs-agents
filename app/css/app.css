@@ -1166,6 +1166,83 @@ details.advanced summary { cursor: pointer; font-size: .86rem; font-weight: 600;
   display: flex; align-items: center; font-size: .64rem; font-weight: 700; letter-spacing: .07em;
   text-transform: uppercase; color: var(--vc, var(--accent)); margin-bottom: 3px;
 }
+/* ---------- the room's history: one quiet line per meeting, by month ---------- */
+.mt-history h3 .mt-total { float: right; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-faint); font-size: .74rem; }
+.mt-filter { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; margin: 0 -2px 4px; scrollbar-width: none; }
+.mt-filter::-webkit-scrollbar { display: none; }
+.mt-who {
+  flex: none; display: inline-flex; align-items: center; gap: 0; white-space: nowrap;
+  border: 1px solid var(--line); background: var(--surface2); color: var(--ink-dim);
+  border-radius: 999px; padding: 5px 11px 5px 6px; font-size: .78rem; cursor: pointer;
+}
+.mt-who[data-who=""] { padding-left: 11px; }
+.mt-who .mini-ava { width: 18px; height: 18px; margin-right: 6px; vertical-align: 0; }
+.mt-who .mt-n { margin-left: 5px; color: var(--ink-faint); font-size: .72rem; }
+.mt-who.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--ink); }
+.mt-group { border-top: 1px solid var(--line); }
+.mt-group:first-of-type { border-top: 0; }
+.mt-group > summary, .mt-row > summary { list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mt-group > summary::-webkit-details-marker, .mt-row > summary::-webkit-details-marker { display: none; }
+.mt-ghead { display: flex; align-items: center; gap: 10px; padding: 12px 0; }
+.mt-glabel { font-family: Newsreader, Georgia, serif; font-size: 1.05rem; color: var(--ink); flex: none; }
+.mt-dots { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; flex: 1; min-width: 0; }
+.mt-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--accent); opacity: .8; }
+.mt-dots i.on { background: var(--accent); }
+.mt-dots em { font-style: normal; font-size: .68rem; color: var(--ink-faint); margin-left: 2px; }
+.mt-gcount { font-size: .74rem; color: var(--ink-faint); flex: none; }
+.mt-chev { flex: none; width: 8px; height: 8px; border-right: 1.6px solid var(--ink-faint); border-bottom: 1.6px solid var(--ink-faint);
+  transform: rotate(-45deg); margin: 0 4px 0 2px; transition: transform .18s ease; }
+details[open] > summary > .mt-chev { transform: rotate(45deg); }
+.mt-rows { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; }
+.mt-row { background: var(--surface2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.mt-row[open] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.mt-row > summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.mt-day { flex: none; width: 46px; font-size: .74rem; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+.mt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mt-title { font-size: .9rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-title.none { color: var(--ink-faint); font-style: italic; }
+.mt-meta { font-size: .72rem; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-body { padding: 4px 14px 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.mt-body .mt-open { margin-top: 4px; }
+.facestack { display: inline-flex; flex: none; align-items: center; }
+.facestack .mini-ava { width: 22px; height: 22px; margin: 0 0 0 -7px; vertical-align: 0; border: 2px solid var(--surface2); box-sizing: border-box; font-size: .6rem; }
+.facestack .mini-ava:first-child { margin-left: 0; }
+.mt-ghead .facestack .mini-ava { border-color: var(--surface); }
+.facestack .fs-more { font-size: .68rem; color: var(--ink-faint); margin-left: 4px; }
+.mt-who:focus-visible, .mt-row > summary:focus-visible, .mt-group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+/* the meeting's own page: who sat there, under what was on the table */
+.mt-from { font-size: .76rem; margin-top: 8px; }
+.card .mt-who-row { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: .84rem; color: var(--ink-dim); }
+
+/* ---------- a transcript, read as the session was had ---------- */
+.tx { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 18px; }
+.tx-h { font-family: Newsreader, Georgia, serif; font-size: 1.1rem; color: var(--ink); margin: 8px 0 0; }
+.tx-turn { border-left: 2px solid var(--vc, var(--accent)); padding: 2px 0 2px 12px; }
+.tx-label { font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin: 6px 0 -2px; }
+.tx-turn.self { --vc: var(--self); }
+.tx-turn.you { --vc: var(--ink-faint); }
+.tx-turn.plain { border-left-color: transparent; padding-left: 0; }
+.tx-who { font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--vc, var(--accent)); margin-bottom: 3px; }
+.tx-turn.you .tx-who { color: var(--ink-dim); }
+.tx-text { font-size: .92rem; line-height: 1.6; color: var(--ink); white-space: pre-wrap; overflow-wrap: break-word; }
+.tx-turn.plain .tx-text { color: var(--ink-dim); font-size: .86rem; }
+
+/* ---------- a short summary: label over value, a hairline between ---------- */
+.sumrows { display: flex; flex-direction: column; }
+.sumrow { padding: 10px 0; border-top: 1px solid var(--line); font-size: .88rem; }
+.sumrow:first-child { border-top: 0; padding-top: 2px; }
+.sumrow > b { display: block; font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 6px; }
+.sumrow .chip-btn { margin: 0 4px 4px 0; }
+
+/* part faces in a list of parts (invite, pickers): a circle, not a bare letter */
+.menu-item .mi-icon.mi-ava {
+  width: 30px; height: 30px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--accent-soft); color: var(--accent); font: 700 .82rem/1 Georgia, serif;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.menu-item .mi-icon.mi-ava.has-pic { background: none; border: 0; }
+
 .logrow { cursor: pointer; }
 .logrow:active { background: var(--surface2); }
 .logq { font-size: .95rem; font-weight: 600; line-height: 1.45; margin-bottom: 8px; }

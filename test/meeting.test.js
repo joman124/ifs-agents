@@ -298,4 +298,29 @@ module.exports = async function (t) {
   t.ok(/Leave the round of the table out/.test(prompt) && /not its own words/.test(prompt),
     "...and the same rules: only the part's own words, and the round left alone");
   t.ok(typeof MD.dropFillerLead === "function", "markdown shares its filler trim for the card");
+
+  /* ---------------- the history on the Table tab ---------------- */
+  var mk = function (date, parts, readings) { return { id: "m" + date, date: date, parts: parts, readings: readings || 0 }; };
+  var hist = [
+    mk("2025-03-02", ["a"]), mk("2026-01-10", ["a", "b"]), mk("2026-04-01", ["b"]), mk("2026-06-05", ["a"], 2),
+    mk("2026-07-07", ["a", "c"]), mk("2026-08-08", ["c"]), mk("2026-09-09", ["a"]), mk("2026-10-10", ["b", "c"], 3),
+    mk("2026-11-02", ["a", "b"]), mk("2026-11-28", ["a", "b", "c"], 4), mk("", ["a"])
+  ];
+  var g = M.timeline(hist, { today: "2026-11-30" });
+  t.eq(g.map(function (x) { return x.label + ":" + x.meetings.length; }),
+    ["November:2", "October:1", "September:1", "August:1", "July:1", "June:1", "Earlier in 2026:2", "2025:1", "Undated:1"],
+    "the last six months each stand alone, newest first; older months gather into their year, and undated ones last");
+  t.eq(g[0].meetings.map(function (m) { return m.date; }), ["2026-11-28", "2026-11-02"], "inside a month, newest first");
+  t.eq([g[0].rounds, g[0].parts], [1, ["a", "b", "c"]], "a month knows how many took a round, and who came most");
+  t.eq(M.timeline(hist, { today: "2027-02-01" }).map(function (x) { return x.label; }).slice(0, 2), ["November 2026", "October 2026"],
+    "a month from another year says its year");
+  t.eq(M.timeline(hist, { today: "2026-11-30", part: "c" }).map(function (x) { return x.key; }), ["2026-11", "2026-10", "2026-08", "2026-07"],
+    "filtered to one part, only the meetings it sat in");
+  t.eq(M.attendance(hist).map(function (x) { return x.slug + x.count; }), ["a8", "b5", "c4"], "who came, most first");
+  var order = [mk("2026-11-02", ["a"]), mk("2026-11-02", ["b"])];
+  order[0].id = "first"; order[1].id = "second";
+  t.eq(M.timeline(order, { today: "2026-11-30" })[0].meetings.map(function (m) { return m.id; }), ["second", "first"],
+    "two on the same day: the one added later first");
+  t.eq([M.shortDate("2026-11-28"), M.longDate("2026-11-28"), M.shortDate("")], ["Nov 28", "Saturday, November 28, 2026", "undated"],
+    "dates read as people say them");
 };

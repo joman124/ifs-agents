@@ -323,10 +323,7 @@ which ui.js attaches before this script runs. */
         : '<div class="prose none">what would help everyone feel more at ease?</div>') +
       "</div>" +
 
-      (t.meetings.length
-        ? '<div class="card"><h3>What happened here</h3>' +
-          t.meetings.slice().reverse().map(meetingCardHTML).join("") + "</div>"
-        : "") +
+      meetingsHTML(t.meetings) +
 
       (t.log.length
         ? '<div class="card"><h3>Closing reflections</h3>' + t.log.slice().reverse().map(function (m, i) {
@@ -351,6 +348,20 @@ which ui.js attaches before this script runs. */
     });
     document.querySelectorAll("#tablePane [data-meeting]").forEach(function (el) {
       el.addEventListener("click", function () { openMeeting(el.dataset.meeting); });
+    });
+    // what is open stays open when the tab redraws behind a sheet
+    document.querySelectorAll("#tablePane details[data-group]").forEach(function (el) {
+      el.addEventListener("toggle", function () { past.open[el.dataset.group] = el.open; });
+    });
+    document.querySelectorAll("#tablePane details[data-row]").forEach(function (el) {
+      el.addEventListener("toggle", function () { past.rows[el.dataset.row] = el.open; });
+    });
+    document.querySelectorAll("#tablePane [data-who]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        past.part = past.part === el.dataset.who ? "" : el.dataset.who;
+        past.open = {};               // a new view opens on its own newest month
+        buzz(); renderTable();
+      });
     });
     document.querySelectorAll("#tablePane [data-log]").forEach(function (el) {
       el.addEventListener("click", function () { openClosingLog(+el.dataset.log); });
@@ -391,25 +402,87 @@ which ui.js attaches before this script runs. */
       esc(v.name) + "</span>" + esc(v.line) + "</div>";
   }
 
-  /* The meeting, kept. Enough of it to bring the room back without reopening
-     the transcript: who was there, what was on the table, the line each part
-     ended on, and what Self made of it. */
-  function meetingCardHTML(m) {
-    var who = (m.parts || []).length;
-    return '<div class="meetcard" data-meeting="' + esc(m.id) + '">' +
-      '<div class="mt-top"><span class="mt-date">' + esc(m.date) + "</span>" +
-      '<span class="mt-count">' + who + (who === 1 ? " part" : " parts") + " at the table</span></div>" +
-      (m.topic ? '<div class="mt-topic">' + esc(m.topic) + "</div>" : "") +
-      // stated, not nagged: a meeting held before there was a round to take
-      // is not a gap, and the card says which ones can still get one
-      '<div class="mt-topic dim">' + (m.readings
-        ? "round of the table &middot; " + m.readings + (m.readings === 1 ? " reading" : " readings")
-        : "no round recorded") + "</div>" +
-      (m.voices || []).map(voiceLineHTML).join("") +
-      (m.synthesis
-        ? voiceLineHTML({ name: "Self", line: m.synthesis, color: "var(--self)" })
-        : "") +
-      "</div>";
+  /* ================= the room's history =================
+     Every meeting used to sit fully open on the tab, newest first, so after a
+     season of meetings the tab was mostly old transcripts. Now each meeting is
+     one quiet line - the day, what was on the table, who sat there - that
+     opens in place to where each part landed. They are gathered by month,
+     the newest month open and the rest folded, each fold showing a dot per
+     meeting (filled where a round of the table was taken) and the faces that
+     came most. Past six months, months fold into their year. Once there are
+     a few, the faces at the top filter the history to one part's meetings.
+     What is open, and the filter, last while the app is open - they are a
+     way of looking, not something to save. */
+  var past = { open: {}, rows: {}, part: "" };
+  var M = window.IFS.meeting;
+
+  function longDate(iso) { return M.longDate(iso); }
+
+  function faceStack(slugs, max) {
+    var parts = (slugs || []).map(ST.getPart).filter(Boolean);
+    if (!parts.length) return "";
+    var shown = parts.slice(0, max);
+    return '<span class="facestack" aria-label="' + esc(parts.map(function (p) { return p.name; }).join(", ")) + '">' +
+      shown.map(function (p) {
+        return '<span class="mini-ava' + P.cls(p) + '" title="' + esc(p.name) + '">' + P.face(p) + "</span>";
+      }).join("") +
+      (parts.length > max ? '<span class="fs-more">+' + (parts.length - max) + "</span>" : "") + "</span>";
+  }
+
+  function dotsHTML(g) {
+    var n = g.meetings.length, cap = 10;
+    return '<span class="mt-dots" aria-hidden="true">' + g.meetings.slice(0, cap).map(function (m) {
+      return '<i class="' + (m.readings ? "on" : "") + '"></i>';
+    }).join("") + (n > cap ? "<em>+" + (n - cap) + "</em>" : "") + "</span>";
+  }
+
+  function rowHTML(m) {
+    var who = (m.parts || []).filter(function (sl) { return ST.getPart(sl); }).length;
+    var meta = [who + (who === 1 ? " part" : " parts")];
+    if (m.readings) meta.push("round of the table");
+    if (m.imported) meta.push("brought in");
+    var open = !!past.rows[m.id];
+    return '<details class="mt-row" data-row="' + esc(m.id) + '"' + (open ? " open" : "") + ">" +
+      '<summary><span class="mt-day">' + esc(M.shortDate(m.date)) + "</span>" +
+      '<span class="mt-main"><span class="mt-title' + (m.topic ? "" : " none") + '">' + esc(m.topic || "a meeting") + "</span>" +
+      '<span class="mt-meta">' + esc(meta.join(" · ")) + "</span></span>" +
+      faceStack(m.parts, 3) + '<span class="mt-chev" aria-hidden="true"></span></summary>' +
+      '<div class="mt-body">' +
+      ((m.voices || []).length ? m.voices.map(voiceLineHTML).join("") : '<div class="prose none">nothing was recorded from this one</div>') +
+      (m.synthesis ? voiceLineHTML({ name: "Self", line: m.synthesis, color: "var(--self)" }) : "") +
+      '<button class="chip chip-btn mt-open" data-meeting="' + esc(m.id) + '">open the meeting &rsaquo;</button>' +
+      "</div></details>";
+  }
+
+  function meetingsHTML(all) {
+    all = all || [];
+    if (!all.length) return "";
+    if (past.part && !ST.getPart(past.part)) past.part = "";
+    var groups = M.timeline(all, { part: past.part });
+    var who = M.attendance(all).filter(function (x) { return ST.getPart(x.slug); });
+    var filters = all.length >= 4 && who.length >= 2
+      ? '<div class="mt-filter" role="group" aria-label="Show the meetings a part sat in">' +
+        '<button class="mt-who' + (past.part ? "" : " on") + '" data-who="">All</button>' +
+        who.map(function (x) {
+          var p = ST.getPart(x.slug);
+          return '<button class="mt-who' + (past.part === x.slug ? " on" : "") + '" data-who="' + esc(x.slug) + '" aria-pressed="' + (past.part === x.slug) + '">' +
+            '<span class="mini-ava' + P.cls(p) + '">' + P.face(p) + "</span>" + esc(p.name) + ' <span class="mt-n">' + x.count + "</span></button>";
+        }).join("") + "</div>"
+      : "";
+    var shown = groups.reduce(function (n, g) { return n + g.meetings.length; }, 0);
+    var body = groups.length === 1 && groups[0].kind !== "year"
+      ? '<div class="mt-rows">' + groups[0].meetings.map(rowHTML).join("") + "</div>"
+      : groups.map(function (g, i) {
+          var open = past.open[g.key] != null ? past.open[g.key] : i === 0;
+          return '<details class="mt-group" data-group="' + esc(g.key) + '"' + (open ? " open" : "") + ">" +
+            '<summary class="mt-ghead"><span class="mt-glabel">' + esc(g.label) + "</span>" + dotsHTML(g) +
+            '<span class="mt-gcount">' + g.meetings.length + "</span>" + faceStack(g.parts, 3) +
+            '<span class="mt-chev" aria-hidden="true"></span></summary>' +
+            '<div class="mt-rows">' + g.meetings.map(rowHTML).join("") + "</div></details>";
+        }).join("");
+    return '<div class="card mt-history"><h3>What happened here <span class="mt-total">' +
+      (past.part ? shown + " of " + all.length : all.length) + (all.length === 1 ? " meeting" : " meetings") + "</span></h3>" +
+      filters + body + "</div>";
   }
 
   function openMeeting(id) {
@@ -426,9 +499,17 @@ which ui.js attaches before this script runs. */
        part - no AI at the time, or cut short - can be finished from here. */
     var left = t ? window.IFS.meeting.pendingFor(t).map(ST.getPart).filter(Boolean) : [];
     var aiHere = LLM.configured(UI.sessionAi());
-    openPanel("Table meeting", m.date,
+    openPanel("Table meeting", longDate(m.date),
       '<div class="profile">' +
-      (m.topic ? '<div class="card"><h3>On the table</h3><div class="prose">' + esc(m.topic) + "</div></div>" : "") +
+      '<div class="card"><h3>On the table</h3>' +
+      '<div class="prose' + (m.topic ? "" : " none") + '">' + esc(m.topic || "nothing was written down") + "</div>" +
+      (here.length
+        ? '<div class="mt-who-row">' + here.map(function (p) {
+            return '<span class="rt-who"><span class="mini-ava' + P.cls(p) + '">' + P.face(p) + "</span>" + esc(p.name) + "</span>";
+          }).join("") + "</div>"
+        : "") +
+      (m.imported ? '<div class="mt-from dim">brought in from a file</div>' : "") +
+      "</div>" +
       '<div class="card"><h3>Where each part landed</h3>' +
       ((m.voices || []).length
         ? m.voices.map(voiceLineHTML).join("")
@@ -605,7 +686,7 @@ which ui.js attaches before this script runs. */
       '<p class="dim">Watch who comes. There is no pressure &mdash; a part might prefer the side of the room, or an adjoining room, and that is welcome too. Tap to move anyone.</p>' +
       parts.map(function (p) {
         var seat = t.seats[p.slug] || "away";
-        return '<button class="menu-item" data-slug="' + esc(p.slug) + '"><span class="mi-icon' + P.cls(p) + '">' +
+        return '<button class="menu-item" data-slug="' + esc(p.slug) + '"><span class="mi-icon mi-ava' + P.cls(p) + '">' +
           P.face(p) + '</span><span class="mi-main">' + esc(p.name) +
           '<span class="mi-sub">' + esc(R.seatLabel(seat)) + "</span></span></button>";
       }).join("") +

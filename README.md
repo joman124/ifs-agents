@@ -117,6 +117,23 @@ It follows one spine — **add a part → gather → integrate → connect**:
   a live count of how many readings the system holds and how many pairs have
   answered in both directions.
 
+- **Bring in a meeting** — a table meeting held somewhere else (in another AI
+  chat, through `/parts-meeting`, or written up by hand afterwards) comes in
+  as a `.md` file or pasted text, from the Table tab, the **+** menu, or Add a
+  part (which notices a pasted meeting and offers this instead). It finds the
+  date and topic (`2026-11-20-table-job-offer.md` gives both), who spoke, who
+  was listed as attending, watching or declining, and the round of the table,
+  then shows it all before anything is saved: each speaker matched to the
+  part it is (spelling allowed for), offered as a **new part**, or set aside
+  as not a part; each reading with a tick box. Saving lands it the way a
+  meeting held in the app lands — a card on the Table tab, the transcript in
+  Past sessions, each reading on the part that gave it, dated the meeting's
+  day, and a dated line on every part that was there. A new part starts with
+  only where it was met. With AI, a second reading picks up parts the names in
+  bold missed, and then each part that spoke is written into from **its own
+  words only**, added to what is there. Without AI, a copy-prompt does the
+  same in any chat. The same file brought in twice is recognised, so its round
+  never counts twice.
 - **Parts library** with coverage rings, type badges, and compile-readiness
   indicators; **swarm map** as an interactive touch-draggable graph.
 - **Pictures** — give any part a face: a photo, a drawing, a screenshot of
@@ -304,6 +321,7 @@ any project directory:
 /part-map                         # map relationships between two parts + swarm graph
 /part-compile <name>              # profile → .claude/agents/part-<name>.md
 /parts-meeting <path-to-dataset>  # all compiled parts react; Self synthesizes
+/meeting-import <meeting.md>      # a meeting held elsewhere → every part in it updated
 ```
 
 A typical first arc: one intake (10–20 min), two or three check-ins across a

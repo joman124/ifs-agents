@@ -547,10 +547,12 @@
       '<h2 class="sheet-title serif">Meet a new part</h2>' +
       '<p class="dim">However it arrives is fine &mdash; you can deepen it later.</p>' +
       menuItem("", "Upload or paste", "one .md file, a whole parts folder, or raw notes", "ap-import") +
+      menuItem("", "From a table meeting", "parts that showed up at a meeting · a .md file or pasted text", "ap-meeting") +
       menuItem("", "Meet it in an interview", "guided intake · 10-20 min", "ap-intake") +
       menuItem("", "Create by hand", "just a name is enough to start", "ap-create")
     );
     bind("#ap-import", function () { closeSheet(); setTimeout(importSheet, 220); });
+    bind("#ap-meeting", function () { closeSheet(); setTimeout(function () { window.IFS.ui.meetingImport.open(); }, 220); });
     bind("#ap-intake", function () { closeSheet(); startSession("intake", []); });
     bind("#ap-create", function () { createPartSheet(""); });
   }
@@ -990,6 +992,7 @@
       menuItem("", "Table meeting", n < 2 ? "you need two parts first" : "several parts talk it through · Self sums up", "mi-meeting", n < 2) +
       '<div class="mi-head">Your system</div>' +
       menuItem("", "Add a part", "an interview, by hand, or upload", "mi-add") +
+      menuItem("", "Bring in a meeting", "a table meeting held elsewhere · updates every part in it", "mi-bring") +
       '<details class="mi-more"><summary>More ways</summary>' +
       (ai
         ? menuItem("", "Answer a part's questions yourself", !n ? "you need a part first" : "work through a category · no AI", "mi-ask", !n) +
@@ -1022,6 +1025,7 @@
     });
     bind("#mi-meeting", startMeeting);
     bind("#mi-add", function () { closeSheet(); setTimeout(addPartSheet, 230); });
+    bind("#mi-bring", function () { closeSheet(); setTimeout(function () { window.IFS.ui.meetingImport.open(); }, 230); });
   }
 
   /* The same doors from a part's own page, already pointed at it: the + there
@@ -1051,6 +1055,7 @@
         : tb.seats[slug] === "table" ? "with everyone at your table · Self sums up" : "it isn't at your table yet · seat it, then meet", "mi-meeting", !others) +
       '<div class="mi-head">Your system</div>' +
       menuItem("", "Add a part", "an interview, by hand, or upload", "mi-add") +
+      menuItem("", "Bring in a meeting", "a table meeting held elsewhere · updates every part in it", "mi-bring") +
       '<details class="mi-more"><summary>More ways</summary>' +
       (ai
         ? menuItem("", "Answer " + name + "'s questions yourself", next ? S.CATEGORY_LABELS[next].toLowerCase() + " next · no AI" : "every category is covered or declined", "mi-ask") +
@@ -1082,6 +1087,7 @@
     });
     bind("#mi-meeting", function () { meetingWith(slug); });
     bind("#mi-add", function () { closeSheet(); setTimeout(addPartSheet, 230); });
+    bind("#mi-bring", function () { closeSheet(); setTimeout(function () { window.IFS.ui.meetingImport.open(); }, 230); });
   }
 
   /* A table meeting from a part's page has that part in the room. Once the
@@ -1205,6 +1211,8 @@
     "mi-ask": icon("info"),
     "mi-link": icon("sync"),
     "ap-import": icon("upload"),
+    "ap-meeting": icon("table"),
+    "mi-bring": icon("upload"),
     "ap-intake": icon("spark"),
     "ap-create": icon("pen")
   };
@@ -1305,7 +1313,9 @@
     }, 240);
   }
 
+  var importFileName = "";
   function importSheet() {
+    importFileName = "";
     closeSheet();
     setTimeout(function () {
       openSheet(
@@ -1345,6 +1355,7 @@
           }
           var box = $("#importBox");
           if (box) box.value = r.text;
+          importFileName = (r.files && r.files.length === 1 && r.files[0].name) || "";
           reviewImport(r.text);
           if (trouble) toast(trouble);
         });
@@ -1429,7 +1440,8 @@
   /* Analyze pasted/loaded text and render a preview into the import sheet.
      A formatted profile imports directly; anything else goes straight to AI
      organizing (no dead end). Nothing is saved until the person confirms. */
-  function reviewImport(text) {
+  function reviewImport(text, opts) {
+    opts = opts || {};
     var box = $("#importResult");
     if (!box) return;
     /* A conversation held in another AI chat closes with a note as well as
@@ -1450,6 +1462,28 @@
     if (res.profiles.length) {
       renderImportPreview(res.profiles,
         res.profiles.length === 1 ? "Here's how that reads as a profile" : "Found " + res.profiles.length + " profiles");
+      return;
+    }
+
+    /* A table meeting is several parts talking, not notes about one: sorted
+       into a single profile it would put every part's words into one. Offer
+       to bring it in as a meeting instead - every part in it updated, and
+       any part the library hasn't met yet added. */
+    if (!opts.notMeeting && window.IFS.meeting.looksLikeMeeting(text, ST.listParts())) {
+      var seen = window.IFS.meeting.parse(text, { roster: ST.listParts() }).speakers
+        .filter(function (x) { return x.role === "part"; }).map(function (x) { return x.name; });
+      var fname = importFileName;
+      box.innerHTML =
+        '<div class="readiness ok" style="margin-top:14px">This reads like a table meeting</div>' +
+        '<p class="dim" style="margin:8px 2px">' + (seen.length ? esc(seen.slice(0, 6).join(", ")) + (seen.length > 6 ? " and others" : "") + " take turns in it. " : "") +
+        "Brought in as a meeting, each part&rsquo;s profile is updated from what it said, the round of the table is recorded, and any part not in your library yet can be added. You check it all first.</p>" +
+        '<button class="btn btn-primary btn-big" id="importAsMeeting">Bring it in as a meeting</button>' +
+        '<button class="btn btn-ghost btn-big" id="importNotMeeting">No &mdash; these are notes about one part</button>';
+      bind("#importAsMeeting", function () {
+        closeSheet();
+        setTimeout(function () { window.IFS.ui.meetingImport.readText(text, fname); }, 240);
+      });
+      bind("#importNotMeeting", function () { reviewImport(text, { notMeeting: true }); });
       return;
     }
 
@@ -2533,18 +2567,25 @@
         });
         if (missing.length) queue.push({ t: t, slugs: missing });
       });
+      /* A meeting brought in from a file whose writing-in was cut short -
+         offline, the day's allowance, the panel closed - is finished here. */
+      ST.state.transcripts.forEach(function (t) {
+        var left = window.IFS.meeting.pendingFor(t);
+        if (left.length) queue.push({ t: t, slugs: left, meeting: true });
+      });
       for (var i = 0; i < queue.length && i < 3; i++) {
         var names = queue[i].slugs.map(function (sl) { return ST.getPart(sl).name; }).join(", ");
         try {
           var saved = await IN.transcript(sessionAi(), queue[i].t, queue[i].slugs);
           renderParts();
+          var what = queue[i].meeting ? " table meeting" : " conversation";
           toast(saved.length
-            ? "Added your " + queue[i].t.date + " conversation to " + saved.map(function (p) { return p.name; }).join(", ")
-            : "Couldn't add your " + queue[i].t.date + " conversation to " + names + " yet - trying again next time");
+            ? "Added your " + queue[i].t.date + what + " to " + saved.map(function (p) { return p.name; }).join(", ")
+            : "Couldn't add your " + queue[i].t.date + what + " to " + names + " yet - trying again next time");
         } catch (e) {
           // offline or out of credit: try again next open, and say why
           renderParts();
-          toast("Couldn't add your " + queue[i].t.date + " conversation to " + notYet(queue[i].slugs, queue[i].t.date) + ": " + (e.message || "the AI didn't answer"));
+          toast("Couldn't add your " + queue[i].t.date + (queue[i].meeting ? " table meeting to " + names : " conversation to " + notYet(queue[i].slugs, queue[i].t.date)) + ": " + (e.message || "the AI didn't answer"));
           break;
         }
       }
@@ -2576,7 +2617,7 @@
         "<b>Copy that reply and bring it back</b> with the button below. You&rsquo;ll see how it reads before it&rsquo;s saved, and it merges into what you already have rather than replacing it."
       ] : mode === "meeting" ? [
         "<b>The meeting ends with a round of the table</b> &mdash; each part says how it feels toward the others.",
-        "<b>Record those readings</b> from the Table tab with <b>Round the table</b>, so they thicken the threads on the map."
+        "<b>Bring the whole meeting back</b> with the button below &mdash; copy the chat, or save it as a .md file. Each part&rsquo;s profile is updated from what it said, the readings thicken the threads on the map, and a part that showed up for the first time can be added."
       ] : [
         "<b>Talk it through</b> with " + esc(names[0] || "the part") + " for as long as it helps. An embodied reaction doesn&rsquo;t change the profile, so there&rsquo;s nothing to bring back."
       ];
@@ -2602,6 +2643,7 @@
       '<div style="height:10px"></div>' +
       (navigator.share ? '<button class="btn btn-soft btn-big" id="sharePrompt">Share to another app</button><div style="height:10px"></div>' : "") +
       (writes ? '<button class="btn btn-soft btn-big" id="pasteBack">' + (mode === "talk" ? "Bring the conversation back" : "Bring the updated profile back") + "</button>" : "") +
+      (mode === "meeting" ? '<button class="btn btn-soft btn-big" id="bringMeeting">Bring the meeting back</button>' : "") +
       '<p class="dim cp-note">' + privacy + "</p>" +
       '<details class="card cp-prompt"><summary>Read the prompt <span class="dim">&middot; ' + words + " words</span></summary>" +
       '<div class="prose">' + esc(prompt) + "</div></details>" +
@@ -2618,6 +2660,7 @@
       navigator.share({ text: prompt }).catch(function () {});
     });
     bind("#pasteBack", importSheet);
+    bind("#bringMeeting", function () { closePanel(); setTimeout(function () { window.IFS.ui.meetingImport.open(); }, 220); });
     bind("#cpHere", function () {
       ST.state.settings.copyPrompt = false;
       ST.save();
@@ -3877,6 +3920,7 @@
       if (t.dataset.action === "new-intake") startSession("intake", []);
       if (t.dataset.action === "create-part") createPartSheet("");
       if (t.dataset.action === "import-part") importSheet();
+      if (t.dataset.action === "import-meeting") window.IFS.ui.meetingImport.open();
       if (t.dataset.action === "build-table") window.IFS.ui.buildTable(false);
       if (t.dataset.action === "learn-table") window.IFS.ui.learnPage("table");
       if (t.dataset.action === "load-sample") {
@@ -3917,6 +3961,7 @@
       renderParts: renderParts, renderMap: renderMap, renderCoach: renderCoach,
       openProfile: openProfile, openTranscript: openTranscript,
       askMaterial: askMaterial, splitLines: splitLines, tagList: tagList,
+      sessionAi: sessionAi, voiceColor: voiceColor,
       currentView: function () { return currentView; }
     }
   };

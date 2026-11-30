@@ -89,6 +89,8 @@ module.exports = async function (t) {
     "several files join with a blank line, so a whole parts/ folder imports at once");
   t.eq(res.failed, [], "and nothing is reported as failed");
   t.eq(res.skipped, [], "and nothing is skipped");
+  t.eq(res.files, [{ name: "a.md", text: "first" }, { name: "b.md", text: "second" }],
+    "each file's name comes back with its text - a meeting's file name carries its date and topic");
 
   res = await F.readTextFiles([file("good.md", "kept"), unreadable("icloud.md")]);
   t.eq(res.text, "kept", "one unreadable file does not cost the person the ones that read fine");

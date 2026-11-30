@@ -102,7 +102,7 @@ api/                 serverless functions (Vercel): signup, login, sync,
                      _activity.js marks the day on every pull - see
                      *Returning users* below)
   root package.json  holds the `web-push` dependency for the functions only
-test/                node test/run.js — 1212 assertions, no dependencies
+test/                node test/run.js — 1382 assertions, no dependencies
 docs/                ifs-primer.md, safety.md, HANDOFF.md (this file)
   source/            the practitioner notes the whole system derives from
 schema/part-schema.md  canonical profile format — the contract
@@ -130,6 +130,7 @@ All are IIFEs hanging off `window.IFS`. No framework, no bundler, ES5-style
 | `templates.js` | 425 | LLM prompt builders; `roomBlock` injects the person's room into meetings |
 | `llm.js` | 443 | One connection `{provider, key, model}` (`settings.ai`): Anthropic, OpenRouter, OpenAI, Gemini; provider detected from the key's shape; chat + SSE streaming, retry; the system prompt is cached (Anthropic `cache_control`, and on OpenRouter's Claude models); current Claude models run at medium effort with server-side refusal fallback; `active()` falls back to the free AI (`{provider: "free", key: <session token>}`, via `api/free-ai.js`) for a signed-in person with no connection, once `checkFree()` has heard the deployment runs one. `ui.js` `sessionAi()` only uses it after the person said yes (`settings.freeAi`), asked once by `ui-connect.js` `offerFree`. The free AI is not retried blind (its server already tried every model): an error marked final (the day's allowance, too long) is said at once, with no second plain call after a refused stream; a busy one waits the server's `retry_after` (up to 30 s) and asks once more. `chat(…, {json: true})` asks it for JSON. Pasting a key is no longer offered in the UI; keys from before still work |
 | `integrate.js` | 199 | Writing a finished conversation into the parts its note names (`transcript`), and into any part a check-in or mapping was about that its closing reply left out: one call per part, answered as a small JSON object of what is new (`templates.integrateSystem`; JSON mode on the free AI), read tolerantly (fences, prose, `<think>`; a markdown profile still works), built into a part and merged with `mergeSession`, logged on the conversation's date. After a mapping, the write-in asks for the pair's relationship. A part the AI wrote nothing for (an empty reply, a refusal, no update in it) counts a try (`transcript.writeTries`; the older `integrateTries`, spent on whole-profile write-ins, are left unread, so a conversation those gave up on gets three more), and `ui.js` stops asking after three; a call that fails outright counts nothing and keeps what was already written. `saveMerge` (also the session close) resolves every relationship to a real part and mirrors it onto the other side (`schema.resolveEdges`/`mirrorEdges`). Also `updatedOn`, `nameKey` |
+| `meeting.js` | 750 | Bringing in a table meeting held elsewhere: `parse` (date and topic from the file or its name, speakers from `**Name:**` / `[Name]` / recurring `Name:` turns, Self/person/AI kept out, section labels never parts, `Attended:`/`Observed:`/`Declined:` lines, and the round of the table - a feeling word tied to a named part, never a guess), `plan` (each speaker matched with `schema.findPart`, or offered as new, or set aside), `scan` (the AI's second reading, `templates.meetingScanSystem`, merged by `mergeScan` without overriding the person), `apply` (new parts with only where they were met, transcript with `source`/`imported`/`writeFor`, readings through `schema.applyReadings` on the meeting's date, the card in date order, a dated line on each part) and `pendingFor`. The file's hash is its identity: a second import returns `{ already }` and applies nothing, so `rounds` never counts one meeting twice. DOM-free, tested in Node |
 | `voice.js` | 360 | Web Speech dictation + TTS, optional ElevenLabs voice |
 | `graph.js` | 615 | Force-directed SVG swarm map, implicit and felt threads, seating forces, thread weight and recency heat; a part's picture fills its circle; a dragged part stays where it is dropped (per device, per account) |
 | `auth.js` | 62 | Session token storage, sign-in/up/out flows against `api/` |
@@ -137,6 +138,7 @@ All are IIFEs hanging off `window.IFS`. No framework, no bundler, ES5-style
 | `push.js` | 222 | Web Push subscribe/unsubscribe, daily check-in reminder scheduling; requires sign-in |
 | `ui.js` | 3360 | The shell and every view, sheet, panel and flow except the two below. Still the big one; shares its helpers with them via `IFS.ui._share`. |
 | `ui-table.js` | 776 | The Table tab: the room (and its photo), seating, meetings, the round of the table and the readings-history sheet |
+| `ui-meeting.js` | 472 | *Bring in a meeting*: the paste-or-pick sheet, the check-it-over panel (date, topic, a select per speaker, a tick box per reading, the free AI's one-time offer), the writing-in one part at a time (`integrate.transcript` with the meeting framing, `templates.MEETING_ASK`: a part's own words are only the lines it spoke), the summary, the already-brought-in panel, and the copy-prompt (`templates.meetingPortable`) when there is no AI. Reached from the Table tab (built or not), both **+** menus, Add a part (which notices a pasted meeting), the copy-prompt meeting panel, and a meeting card whose write-in is unfinished; `ui.js integratePending` finishes those on open too |
 | `ui-portrait.js` | 299 | Choosing and framing a picture: the sheet, the drag/pinch/zoom cropper, remove. One flow for a part and for the room |
 | `ui-learn.js` | 49 | The Learn library sheet and its pages |
 | `ui-bridge.js` | 74 | The private link for people who linked Claude, ChatGPT or Gemini before the free AI: `currentToken`, `revoke` (Settings → *Your own AI*), `sessionUrl` and the per-app hand-off words `linkedSession` uses. Linking a new app is no longer offered |
@@ -563,7 +565,7 @@ as an off-device backup. Signed-out users still rely on browser storage
 
 ### 3. Commit the test harness — **done**
 
-`test/` now holds 1212 assertions over the pure logic, run with
+`test/` now holds 1382 assertions over the pure logic, run with
 `node test/run.js`. `.github/workflows/test.yml` runs the suite on push and
 PR to `main`, so regressions get caught before they merge. See *Running and
 verifying locally* above for what is and isn't covered. What's left here is

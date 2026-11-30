@@ -1,7 +1,7 @@
 /* Inner Table - service worker: cache-first app shell for offline use,
    plus the push/notificationclick handlers that let it show notifications
    even when the app isn't open. */
-var CACHE = "inner-table-v65";
+var CACHE = "inner-table-v66";
 var SHELL = [
   "./",
   "index.html",
@@ -18,6 +18,7 @@ var SHELL = [
   "js/templates.js",
   "js/llm.js",
   "js/integrate.js",
+  "js/meeting.js",
   "js/voice.js",
   "js/graph.js",
   "js/auth.js",
@@ -26,6 +27,7 @@ var SHELL = [
   "js/push.js",
   "js/ui.js",
   "js/ui-table.js",
+  "js/ui-meeting.js",
   "js/ui-portrait.js",
   "js/ui-learn.js",
   "js/ui-bridge.js",

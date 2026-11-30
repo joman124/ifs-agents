@@ -87,8 +87,10 @@
     return bad / head.length > 0.05;
   }
 
-  /* Never rejects: resolves to { text, failed, skipped } so the caller always
-     has something honest to put on screen. One unreadable file among several
+  /* Never rejects: resolves to { text, files, failed, skipped } so the caller
+     always has something honest to put on screen - `files` is each readable
+     file's { name, text }, for a caller that needs the name (a meeting's
+     file name carries its date and topic). One unreadable file among several
      must not cost the person the ones that read fine. Joining with a blank line
      is what lets a whole parts/ folder import at once - analyze() reads many
      profiles out of one blob. */
@@ -99,13 +101,13 @@
         function () { return { name: f.name, failed: true }; }
       );
     })).then(function (results) {
-      var texts = [], failed = [], skipped = [];
+      var texts = [], read = [], failed = [], skipped = [];
       results.forEach(function (r) {
         if (r.failed) failed.push(r.name || "that file");
         else if (looksBinary(r.text)) skipped.push(r.name || "that file");
-        else texts.push(r.text);
+        else { texts.push(r.text); read.push({ name: r.name || "", text: r.text }); }
       });
-      return { text: texts.join("\n\n"), failed: failed, skipped: skipped };
+      return { text: texts.join("\n\n"), files: read, failed: failed, skipped: skipped };
     });
   }
 

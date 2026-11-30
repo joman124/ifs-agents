@@ -521,6 +521,6 @@
 
   window.IFS.md = {
     serialize: serialize, parse: parse, extractProfiles: extractProfiles, analyze: analyze, extractJournal: extractJournal,
-    splitVoices: splitVoices, firstSentences: firstSentences, summarizeMeeting: summarizeMeeting
+    splitVoices: splitVoices, firstSentences: firstSentences, dropFillerLead: dropFillerLead, summarizeMeeting: summarizeMeeting
   };
 })();

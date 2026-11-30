@@ -343,6 +343,7 @@ which ui.js attaches before this script runs. */
         ? '<button class="btn btn-soft btn-big" id="tbRound">Round the table</button>'
         : "") +
       '<button class="btn btn-soft btn-big" id="tbClose">Closing reflection</button>' +
+      '<button class="btn btn-ghost btn-big" id="tbImport">Bring in a meeting held elsewhere</button>' +
       "</div>";
 
     document.querySelectorAll("#tablePane [data-seat-slug]").forEach(function (el) {
@@ -362,6 +363,7 @@ which ui.js attaches before this script runs. */
     bind("#tbTools", toolsSheet);
     bind("#tbAgree", agreementsSheet);
     bind("#tbClose", closingReflection);
+    bind("#tbImport", function () { window.IFS.ui.meetingImport.open(); });
     bind("#tbMeet", function () {
       askMaterial("meeting", seated.map(function (p) { return p.slug; }));
     });
@@ -420,6 +422,10 @@ which ui.js attaches before this script runs. */
        since cannot be asked how it felt, and a renamed one is followed by
        the store, so what is left here is exactly who can still answer. */
     var here = (m.parts || []).map(ST.getPart).filter(Boolean);
+    /* A meeting brought in from a file whose writing-in did not reach every
+       part - no AI at the time, or cut short - can be finished from here. */
+    var left = t ? window.IFS.meeting.pendingFor(t).map(ST.getPart).filter(Boolean) : [];
+    var aiHere = LLM.configured(UI.sessionAi());
     openPanel("Table meeting", m.date,
       '<div class="profile">' +
       (m.topic ? '<div class="card"><h3>On the table</h3><div class="prose">' + esc(m.topic) + "</div></div>" : "") +
@@ -443,6 +449,12 @@ which ui.js attaches before this script runs. */
           (m.readings ? "add to the round" : "round the table") + "</button>"
         : "") +
       "</div>" +
+      (left.length
+        ? '<div class="card"><h3>Profiles</h3><div class="prose">Brought in from a file, and not written into ' +
+          esc(left.map(function (p) { return p.name; }).join(", ")) + " yet." +
+          (aiHere ? "" : " There is no AI here right now: a prompt for any AI chat does the same, and its profiles come back through Add a part.") +
+          '</div><button class="chip chip-btn" id="mtWrite">&#9998; ' + (aiHere ? "write it into the profiles" : "copy a prompt for it") + "</button></div>"
+        : "") +
       '<div class="profile-cta">' +
       (t ? '<button class="btn btn-soft btn-big" id="mtFull">Read the full transcript</button>' : "") +
       '<button class="btn btn-danger btn-big" id="mtDel">Remove this card</button>' +
@@ -452,6 +464,10 @@ which ui.js attaches before this script runs. */
       setTimeout(function () {
         roundOfTheTable(here.map(function (p) { return p.slug; }), { meetingId: id, date: m.date });
       }, 220);
+    });
+    bind("#mtWrite", function () {
+      closePanel();
+      setTimeout(function () { window.IFS.ui.meetingImport.finishFromCard(t.id, id); }, 220);
     });
     if (t) bind("#mtFull", function () {
       closePanel(); setTimeout(function () { openTranscript(t); }, 220);

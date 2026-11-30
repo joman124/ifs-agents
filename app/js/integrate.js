@@ -60,6 +60,16 @@
      a fenced block, or one with prose or a model's thinking around it. A
      {parts: [...]} wrapper is opened. */
   function readJSON(text) {
+    var out = [];
+    jsonObjects(text).forEach(function (o) {
+      if (Array.isArray(o.parts)) o.parts.forEach(function (u) { if (u && typeof u === "object") out.push(u); });
+      else out.push(o);
+    });
+    return out.filter(function (u) { return UPDATE_KEYS.some(function (k) { return k in u; }); });
+  }
+
+  /* Every top-level JSON object in a reply, whatever is around it. */
+  function jsonObjects(text) {
     var t = String(text || "").replace(/<think>[\s\S]*?<\/think>/gi, "");
     var objs = [];
     var depth = 0, start = -1, inStr = false, esc = false;
@@ -78,19 +88,13 @@
         if (!depth) { try { objs.push(JSON.parse(t.slice(start, i + 1))); } catch (e) { /* not JSON */ } }
       }
     }
-    var out = [];
-    objs.forEach(function (o) {
-      if (!o || typeof o !== "object" || Array.isArray(o)) return;
-      if (Array.isArray(o.parts)) o.parts.forEach(function (u) { if (u && typeof u === "object") out.push(u); });
-      else out.push(o);
-    });
-    return out.filter(function (u) { return UPDATE_KEYS.some(function (k) { return k in u; }); });
+    return objs.filter(function (o) { return o && typeof o === "object" && !Array.isArray(o); });
   }
 
   /* A JSON update, as a part to merge: only what it says, checked the way
      an imported profile is (schema.normalizePart's rules), logged on the
      conversation's date. Null when it says nothing at all. */
-  function fromJSON(u, part, date) {
+  function fromJSON(u, part, date, mode) {
     var str = function (v) { return typeof v === "string" ? v.trim() : ""; };
     var list = function (v) {
       var a = Array.isArray(v) ? v : typeof v === "string" && v.trim() ? [v] : [];
@@ -126,14 +130,16 @@
     });
     var note = str(u.note), story = str(u.session_note);
     if (!said && !note && !story) return null;
-    p.narrative.session_notes = date + " - " + (story || note || "Written in from a conversation.");
-    p.sessions = [{ date: date, mode: "checkin", categories: touched, note: note || "Conversation written into the profile" }];
+    var meeting = mode === "meeting";
+    p.narrative.session_notes = date + " - " + (story || note || (meeting ? "Written in from a table meeting." : "Written in from a conversation."));
+    p.sessions = [{ date: date, mode: meeting ? "meeting" : "checkin", categories: touched,
+      note: note || (meeting ? "Table meeting written into the profile" : "Conversation written into the profile") }];
     return p;
   }
 
   /* This part's update in a reply, or null. Asked for one part and handed
      one update: that is the part, whatever it was called. */
-  function updateFor(reply, part, date) {
+  function updateFor(reply, part, date, mode) {
     var keys = [nameKey(part.name), nameKey(part.slug)];
     var pick = function (list, names) {
       return list.filter(function (x) {
@@ -141,7 +147,7 @@
       })[0] || (list.length === 1 ? list[0] : null);
     };
     var json = pick(readJSON(reply), function (u) { return [str0(u.part), str0(u.name)]; });
-    if (json) return fromJSON(json, part, date);
+    if (json) return fromJSON(json, part, date, mode);
     var found = [];
     try { found = MD.extractProfiles(reply); } catch (e) { console.error(e); }
     var hit = pick(found, function (p) { return [p.name, p.slug]; });
@@ -166,24 +172,27 @@
     var pair = t.mode === "mapping"
       ? (t.parts || []).map(ST.getPart).filter(Boolean).map(function (p) { return p.name; })
       : [];
+    // a table meeting brought in from a file: several voices, each its own
+    var meeting = t.mode === "meeting";
     for (var i = 0; i < slugs.length; i++) {
       var part = ST.getPart(slugs[i]);
       if (!part) continue;
       var reply = "";
       try {
         reply = await LLM.chat(ai, T.integrateSystem([part], ST.listParts()),
-          [{ role: "user", text: T.integrateAsk([part.name], t.text, t.date, { pair: pair }) }], { json: true });
+          [{ role: "user", text: T.integrateAsk([part.name], t.text, t.date, { pair: pair, meeting: meeting }) }], { json: true });
       } catch (e) {
         if (!e.empty) throw e;
         console.warn("nothing written into " + part.name + ": " + e.message);
       }
-      var update = updateFor(reply, part, t.date);
+      var update = updateFor(reply, part, t.date, t.mode);
       if (!update) { ST.noteIntegrateTry(t.id, [part.slug]); continue; }
       var cur = saveMerge([update])[0];
       // the update's own line in the log, dated the day of the conversation,
       // in case the reply left its sessions entry out
       if (!updatedOn(cur, t.date)) {
-        cur.sessions.push({ date: t.date, mode: "checkin", categories: [], note: "Conversation written into the profile" });
+        cur.sessions.push({ date: t.date, mode: meeting ? "meeting" : "checkin", categories: [],
+          note: meeting ? "Table meeting written into the profile" : "Conversation written into the profile" });
         ST.upsertPart(cur);
       }
       ST.markIntegrated(t.id, [cur.slug]);
@@ -193,7 +202,7 @@
   }
 
   window.IFS.integrate = {
-    transcript: transcript, saveMerge: saveMerge, updatedOn: updatedOn, nameKey: nameKey,
+    transcript: transcript, saveMerge: saveMerge, updatedOn: updatedOn, nameKey: nameKey, jsonObjects: jsonObjects,
     _readJSON: readJSON, _updateFor: updateFor // for tests
   };
 })();
